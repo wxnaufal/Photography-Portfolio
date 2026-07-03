@@ -1,4 +1,4 @@
-<meta name='viewport' content='width=device-width, initial-scale=1'/><!DOCTYPE html>
+<!DOCTYPE html>
 <html lang="ms">
 <head>
     <meta charset="UTF-8">
@@ -12,16 +12,15 @@
         * { -ms-overflow-style: none; scrollbar-width: none; }
     </style>
 </head>
-<!-- Menggunakan fixed inset-0 untuk mengunci kedudukan skrin aplikasi supaya kalis potongan skrin peranti -->
 <body class="bg-[#fafafa] text-[#1a1a1a] fixed inset-0 overflow-hidden font-sans antialiased selection:bg-gray-200">
 
     <div class="max-w-md mx-auto h-full flex flex-col justify-between p-4">
         
-        <!-- Bahagian Atas (Kekal Statik) -->
-        <div class="shrink-0">
+        <!-- Bahagian Kawalan Atas (Kekal Statik - Semua dikumpulkan di sini) -->
+        <div class="shrink-0 border-b border-gray-100 pb-3">
             <!-- Header -->
             <header class="mb-4 flex justify-between items-center pt-2">
-                <h1 class="text-xl font-bold tracking-tight">Sop & Note.</h1>
+                <h1 class="text-xl font-bold tracking-tight">Sop & Nota.</h1>
                 <div class="flex items-center space-x-2">
                     <button id="btn-trigger-add" class="text-sm bg-black text-white px-3 py-1.5 rounded-md font-medium shadow-2xs hover:bg-gray-800 transition-all">+ Nota</button>
                     <span id="status-badge" class="text-xs bg-yellow-100 text-yellow-700 px-2 py-0.5 rounded-sm">...</span>
@@ -32,23 +31,21 @@
             <div id="debug-box" class="hidden mb-3 p-2 bg-red-50 border border-red-100 text-red-600 text-xs rounded-md font-mono"></div>
 
             <!-- Search Bar -->
-            <div class="mb-4">
+            <div class="mb-3">
                 <input type="text" id="search-input" placeholder="Cari nota..." 
                     class="w-full bg-white text-base outline-none border border-gray-100 rounded-lg px-3 py-2 shadow-3xs placeholder-gray-400 focus:border-gray-300 transition-colors">
             </div>
-        </div>
 
-        <!-- Bahagian Kandungan Utama (Scroll di dalam sahaja) -->
-        <div id="notes-container" class="flex-1 overflow-y-auto space-y-1.5 py-1 pr-0.5">
-            <p class="text-xs text-gray-400 italic py-2">Memuatkan kandungan...</p>
-        </div>
-
-        <!-- Bahagian Bawah: Ditambah pb-6 (Padding Bottom) supaya menu ditolak naik ke atas zon selamat skrin telefon -->
-        <footer class="pt-3 border-t border-gray-100/80 shrink-0 pb-6 bg-[#fafafa]">
+            <!-- Navigation Bar Folder (Kini dialihkan ke sini, di antara Cari Nota dan Senarai Utama) -->
             <div id="folder-tags-container" class="flex gap-1.5 overflow-x-auto whitespace-nowrap py-1">
                 <!-- Folder tags dinamik -->
             </div>
-        </footer>
+        </div>
+
+        <!-- Bahagian Kandungan Utama (Kini lebih luas dan bersih, scroll di dalam sahaja) -->
+        <div id="notes-container" class="flex-1 overflow-y-auto space-y-1.5 pt-3 pb-8 pr-0.5">
+            <p class="text-xs text-gray-400 italic py-2">Memuatkan kandungan...</p>
+        </div>
         
     </div>
 
@@ -87,7 +84,7 @@
     </div>
 
     <script type="module">
-        import { createClient } from 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js/+esm'
+        import { createClient } from 'https://cdn.jsdelivr.net/npm/@tailwindcss/browser@4 ?? +esm'
 
         const SUPABASE_URL = 'https://fpdyjoremkkgbsaqpntq.supabase.co';
         const SUPABASE_ANON_KEY = 'sb_publishable_BnbUG6fEiKM7KcgpWTtaHw_KV6KppSJ';
@@ -319,3 +316,4 @@
     </script>
 </body>
 </html>
+

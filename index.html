@@ -1,0 +1,321 @@
+<meta name='viewport' content='width=device-width, initial-scale=1'/><!DOCTYPE html>
+<html lang="ms">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Sop & Nota.</title>
+    <!-- Tailwind CSS v4 -->
+    <script src="https://cdn.jsdelivr.net/npm/@tailwindcss/browser@4"></script>
+    <style>
+        /* Sembunyikan scrollbar untuk paparan super clean pada semua elemen */
+        ::-webkit-scrollbar { display: none; }
+        * { -ms-overflow-style: none; scrollbar-width: none; }
+    </style>
+</head>
+<!-- Menggunakan fixed inset-0 untuk mengunci kedudukan skrin aplikasi supaya kalis potongan skrin peranti -->
+<body class="bg-[#fafafa] text-[#1a1a1a] fixed inset-0 overflow-hidden font-sans antialiased selection:bg-gray-200">
+
+    <div class="max-w-md mx-auto h-full flex flex-col justify-between p-4">
+        
+        <!-- Bahagian Atas (Kekal Statik) -->
+        <div class="shrink-0">
+            <!-- Header -->
+            <header class="mb-4 flex justify-between items-center pt-2">
+                <h1 class="text-xl font-bold tracking-tight">Sop & Nota.</h1>
+                <div class="flex items-center space-x-2">
+                    <button id="btn-trigger-add" class="text-sm bg-black text-white px-3 py-1.5 rounded-md font-medium shadow-2xs hover:bg-gray-800 transition-all">+ Nota</button>
+                    <span id="status-badge" class="text-xs bg-yellow-100 text-yellow-700 px-2 py-0.5 rounded-sm">...</span>
+                </div>
+            </header>
+
+            <!-- Kotak Ralat -->
+            <div id="debug-box" class="hidden mb-3 p-2 bg-red-50 border border-red-100 text-red-600 text-xs rounded-md font-mono"></div>
+
+            <!-- Search Bar -->
+            <div class="mb-4">
+                <input type="text" id="search-input" placeholder="Cari nota..." 
+                    class="w-full bg-white text-base outline-none border border-gray-100 rounded-lg px-3 py-2 shadow-3xs placeholder-gray-400 focus:border-gray-300 transition-colors">
+            </div>
+        </div>
+
+        <!-- Bahagian Kandungan Utama (Scroll di dalam sahaja) -->
+        <div id="notes-container" class="flex-1 overflow-y-auto space-y-1.5 py-1 pr-0.5">
+            <p class="text-xs text-gray-400 italic py-2">Memuatkan kandungan...</p>
+        </div>
+
+        <!-- Bahagian Bawah: Ditambah pb-6 (Padding Bottom) supaya menu ditolak naik ke atas zon selamat skrin telefon -->
+        <footer class="pt-3 border-t border-gray-100/80 shrink-0 pb-6 bg-[#fafafa]">
+            <div id="folder-tags-container" class="flex gap-1.5 overflow-x-auto whitespace-nowrap py-1">
+                <!-- Folder tags dinamik -->
+            </div>
+        </footer>
+        
+    </div>
+
+    <!-- MODAL POPUP (Viewer + Editor 16px) -->
+    <div id="note-modal" class="hidden fixed inset-0 bg-black/15 backdrop-blur-xs flex items-center justify-center p-4 z-50 transition-opacity duration-200">
+        <div class="bg-white w-full max-w-sm h-[70vh] max-h-[550px] rounded-xl border border-gray-100 shadow-xl p-4 flex flex-col justify-between">
+            <input type="hidden" id="note-id">
+            
+            <!-- Header Popup -->
+            <div class="flex justify-between items-center border-b border-gray-50 pb-1.5 shrink-0">
+                <span id="modal-title" class="text-xs font-bold uppercase tracking-wider text-gray-400">Lihat Nota</span>
+                <button id="btn-close-modal" class="text-gray-400 hover:text-gray-600 text-lg font-semibold px-1">&times;</button>
+            </div>
+
+            <!-- Kandungan Input Popup -->
+            <div class="flex-1 flex flex-col space-y-2.5 py-3 overflow-y-auto">
+                <!-- Input Folder -->
+                <input type="text" id="note-folder" placeholder="Folder (cth: Kerja, Personal)" 
+                    class="w-full bg-transparent text-xs font-medium text-blue-600 outline-none placeholder-gray-300 py-0.5 shrink-0">
+
+                <!-- Input Tajuk -->
+                <input type="text" id="note-title" placeholder="Tajuk nota" 
+                    class="w-full bg-transparent text-base font-semibold outline-none placeholder-gray-300 py-0.5 shrink-0">
+                
+                <!-- Input Isi Kandungan -->
+                <textarea id="note-content" placeholder="Tulis kandungan di sini..." 
+                    class="w-full flex-1 bg-transparent text-base outline-none placeholder-gray-300 resize-none py-0.5"></textarea>
+            </div>
+            
+            <!-- Kaki Popup -->
+            <div class="flex justify-end space-x-1.5 pt-2 border-t border-gray-50 shrink-0">
+                <button id="btn-cancel" class="text-xs text-gray-400 hover:bg-gray-50 px-3 py-1.5 rounded-md transition-colors">Tutup</button>
+                <button id="btn-save" class="text-xs bg-black text-white hover:bg-gray-800 px-3 py-1.5 rounded-md font-medium transition-colors">Simpan</button>
+            </div>
+        </div>
+    </div>
+
+    <script type="module">
+        import { createClient } from 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js/+esm'
+
+        const SUPABASE_URL = 'https://fpdyjoremkkgbsaqpntq.supabase.co';
+        const SUPABASE_ANON_KEY = 'sb_publishable_BnbUG6fEiKM7KcgpWTtaHw_KV6KppSJ';
+        
+        const supabase = createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
+
+        const noteIdInput = document.getElementById('note-id');
+        const noteFolderInput = document.getElementById('note-folder');
+        const noteTitleInput = document.getElementById('note-title');
+        const noteContentInput = document.getElementById('note-content');
+        const btnSave = document.getElementById('btn-save');
+        const btnCancel = document.getElementById('btn-cancel');
+        const notesContainer = document.getElementById('notes-container');
+        const folderTagsContainer = document.getElementById('folder-tags-container');
+        const debugBox = document.getElementById('debug-box');
+        const statusBadge = document.getElementById('status-badge');
+        const searchInput = document.getElementById('search-input');
+        
+        const noteModal = document.getElementById('note-modal');
+        const modalTitleText = document.getElementById('modal-title');
+        const btnTriggerAdd = document.getElementById('btn-trigger-add');
+        const btnCloseModal = document.getElementById('btn-close-modal');
+
+        let localNotes = [];
+        let currentSelectedFolder = 'Semua';
+
+        statusBadge.innerText = "Online";
+        statusBadge.className = "text-xs bg-green-50 text-green-600 px-2 py-0.5 rounded-sm font-medium";
+
+        function showDebug(msg) {
+            debugBox.classList.remove('hidden');
+            debugBox.innerText = "Ralat: " + msg;
+        }
+
+        function openModal(isEdit = false) {
+            noteModal.classList.remove('hidden');
+            modalTitleText.innerText = isEdit ? "Lihat / Edit Nota" : "Nota Baharu";
+        }
+
+        function closeModal() {
+            noteModal.classList.add('hidden');
+            clearForm();
+        }
+
+        function renderFolderTags() {
+            const folders = ['Semua', ...new Set(localNotes.map(n => n.folder || 'Umum'))];
+            
+            folderTagsContainer.innerHTML = folders.map(folder => {
+                const isActive = folder === currentSelectedFolder;
+                return `<button data-folder="${folder}" class="folder-btn text-xs px-3.5 py-1 rounded-full font-medium transition-colors shrink-0 ${isActive ? 'bg-black text-white' : 'bg-white text-gray-500 border border-gray-100 hover:bg-gray-50'}">${folder}</button>`;
+            }).join('');
+
+            document.querySelectorAll('.folder-btn').forEach(btn => {
+                btn.onclick = () => {
+                    currentSelectedFolder = btn.dataset.folder;
+                    renderFolderTags();
+                    filterAndDisplayNotes();
+                };
+            });
+        }
+
+        function filterAndDisplayNotes() {
+            const searchQuery = searchInput.value.toLowerCase().trim();
+            const uniqueFolders = [...new Set(localNotes.map(n => n.folder || 'Umum'))];
+
+            // JIKA MENU UTAMA 'SEMUA' & TIADA CARIAN, TUNJUK FOLDER SAHAJA
+            if (currentSelectedFolder === 'Semua' && searchQuery === '') {
+                if (uniqueFolders.length === 0) {
+                    notesContainer.innerHTML = '<p class="text-xs text-gray-400 italic p-3 text-center bg-white rounded-lg border border-gray-50 shadow-3xs">Tiada folder dikesan. Sila buat nota baharu.</p>';
+                    return;
+                }
+                
+                notesContainer.innerHTML = `
+                    <p class="text-xs font-bold uppercase tracking-wider text-gray-400 mb-2 px-1 sticky top-0 bg-[#fafafa] py-1">Folder</p>
+                    <div class="space-y-1.5 pb-4">
+                        ${uniqueFolders.map(folder => {
+                            const count = localNotes.filter(n => (n.folder || 'Umum') === folder).length;
+                            return `
+                                <div data-folder="${folder}" class="folder-row bg-white px-3.5 py-3 rounded-xl border border-gray-100 shadow-3xs flex justify-between items-center transition-all hover:border-gray-200 cursor-pointer select-none">
+                                    <div class="flex items-center space-x-2.5 pointer-events-none">
+                                        <span class="text-lg">📁</span>
+                                        <span class="font-medium text-base text-gray-800">${folder}</span>
+                                    </div>
+                                    <span class="text-xs text-gray-400 bg-gray-50 px-2 py-0.5 rounded-md font-medium">${count} nota</span>
+                                </div>
+                            `;
+                        }).join('')}
+                    </div>
+                `;
+
+                document.querySelectorAll('.folder-row').forEach(row => {
+                    row.onclick = () => {
+                        currentSelectedFolder = row.dataset.folder;
+                        renderFolderTags();
+                        filterAndDisplayNotes();
+                    };
+                });
+                return;
+            }
+
+            // JIKA MENCARI ATAU MASUK FOLDER KHAS, TUNJUK NOTA
+            const filtered = localNotes.filter(note => {
+                const noteFolder = note.folder || 'Umum';
+                const matchesFolder = currentSelectedFolder === 'Semua' || noteFolder === currentSelectedFolder;
+                const matchesSearch = note.title.toLowerCase().includes(searchQuery) || (note.content || '').toLowerCase().includes(searchQuery);
+                return matchesFolder && matchesSearch;
+            });
+
+            if (filtered.length === 0) {
+                notesContainer.innerHTML = '<p class="text-xs text-gray-400 italic p-3 text-center bg-white rounded-lg border border-gray-50 shadow-3xs">Tiada nota.</p>';
+                return;
+            }
+
+            notesContainer.innerHTML = `
+                <div class="space-y-1.5 pb-4">
+                    ${filtered.map(note => `
+                        <div data-id="${note.id}" data-folder="${note.folder || 'Umum'}" data-title="${note.title}" data-content="${note.content || ''}" 
+                            class="note-row bg-white px-3 py-2 rounded-md border border-gray-50 shadow-3xs flex justify-between items-center transition-all hover:border-gray-200 cursor-pointer select-none">
+                            <div class="flex items-center space-x-2 overflow-hidden mr-2 pointer-events-none">
+                                <span class="text-[10px] font-bold text-blue-500 bg-blue-50/70 px-1.5 py-0.5 rounded-xs uppercase shrink-0">${note.folder || 'Umum'}</span>
+                                <h3 class="font-medium text-base text-gray-800 truncate">${note.title}</h3>
+                            </div>
+                            <div class="flex space-x-2 shrink-0 font-medium">
+                                <button data-id="${note.id}" class="btn-delete text-gray-300 hover:text-red-500 text-xs px-1 py-0.5">Padam</button>
+                            </div>
+                        </div>
+                    `).join('')}
+                </div>
+            `;
+
+            document.querySelectorAll('.note-row').forEach(row => {
+                row.onclick = (e) => {
+                    if (e.target.classList.contains('btn-delete')) return;
+
+                    noteIdInput.value = row.dataset.id;
+                    noteFolderInput.value = row.dataset.folder;
+                    noteTitleInput.value = row.dataset.title;
+                    noteContentInput.value = row.dataset.content;
+                    btnSave.innerText = 'Kemaskini';
+                    openModal(true);
+                };
+            });
+            
+            document.querySelectorAll('.btn-delete').forEach(btn => {
+                btn.onclick = (e) => {
+                    e.stopPropagation();
+                    deleteNote(btn.dataset.id);
+                };
+            });
+        }
+
+        async function fetchNotes() {
+            try {
+                const { data, error } = await supabase.from('notes').select('*').order('created_at', { ascending: false });
+                if (error) throw error;
+                localNotes = data || [];
+                renderFolderTags();
+                filterAndDisplayNotes();
+            } catch (err) {
+                showDebug(err.message);
+            }
+        }
+
+        async function saveNote() {
+            const id = noteIdInput.value;
+            let folder = noteFolderInput.value.trim();
+            const title = noteTitleInput.value.trim();
+            const content = noteContentInput.value.trim();
+
+            if (!title) {
+                alert('Sila letakkan tajuk nota.');
+                return;
+            }
+            if (!folder) folder = 'Umum';
+
+            try {
+                btnSave.disabled = true;
+                btnSave.innerText = '...';
+                debugBox.classList.add('hidden'); 
+
+                if (id) {
+                    const { error } = await supabase.from('notes').update({ title, content, folder }).eq('id', id);
+                    if (error) throw error;
+                } else {
+                    const { error } = await supabase.from('notes').insert([{ title, content, folder }]);
+                    if (error) throw error;
+                }
+
+                closeModal();
+                await fetchNotes();
+            } catch (err) {
+                showDebug(err.message);
+            } finally {
+                btnSave.disabled = false;
+                btnSave.innerText = 'Simpan';
+            }
+        }
+
+        async function deleteNote(id) {
+            if (confirm('Padam nota?')) {
+                try {
+                    const { error } = await supabase.from('notes').delete().eq('id', id);
+                    if (error) throw error;
+                    await fetchNotes();
+                } catch (err) {
+                    showDebug(err.message);
+                }
+            }
+        }
+
+        function clearForm() {
+            noteIdInput.value = '';
+            noteFolderInput.value = '';
+            noteTitleInput.value = '';
+            noteContentInput.value = '';
+            btnSave.innerText = 'Simpan';
+        }
+
+        btnTriggerAdd.onclick = () => {
+            clearForm();
+            openModal(false);
+        };
+        btnCloseModal.onclick = closeModal;
+        btnCancel.onclick = closeModal;
+        btnSave.onclick = saveNote;
+        searchInput.oninput = filterAndDisplayNotes;
+
+        fetchNotes();
+    </script>
+</body>
+</html>

@@ -45,6 +45,18 @@
     font-size: 20px; font-weight: 700;
     color: #4af; line-height: 1.1;
   }
+  #btnReset {
+    width: 40px; height: 40px;
+    background: #1a1a2e;
+    border: 1px solid #555;
+    border-radius: 10px;
+    color: #f66; font-size: 22px; font-weight: bold;
+    cursor: pointer; flex-shrink: 0;
+    display: flex; align-items: center; justify-content: center;
+    transition: background 0.1s, transform 0.1s;
+  }
+  #btnReset:active { background: #3a1a1a; transform: scale(0.92); }
+
   .play-area {
     flex: 1;
     display: flex;
@@ -115,7 +127,6 @@
   }
   .bottom-bar button:active { background: #2a2a4e; }
 
-  /* Modal umum (konfirmasi reset + start screen) */
   .modal-backdrop {
     position: fixed; inset: 0;
     background: rgba(0,0,0,0.8);
@@ -148,6 +159,9 @@
   .modal .buttons {
     display: flex; gap: 10px; flex-direction: column;
   }
+  .modal .buttons.row {
+    flex-direction: row;
+  }
   .modal .buttons button {
     padding: 14px;
     border-radius: 10px;
@@ -163,7 +177,6 @@
   }
   .modal .btn-confirm:active { background: #d33; }
 
-  /* Start screen (Start New / Continue) */
   .modal .btn-continue {
     background: #4af; color: #000;
   }
@@ -172,15 +185,21 @@
     background: #2a2a4e; color: #fff;
   }
   .modal .btn-new:active { background: #3a3a5e; }
+
   .modal .saved-info {
     background: #252540;
     border-radius: 8px;
-    padding: 10px;
+    padding: 12px;
     margin-bottom: 16px;
     font-size: 13px; color: #bbb;
-    line-height: 1.6;
+    line-height: 1.7;
   }
   .modal .saved-info b { color: #4af; }
+  .modal .saved-info .row {
+    display: flex; justify-content: space-between;
+    padding: 2px 0;
+  }
+  .modal .saved-info .row span:first-child { color: #888; }
 
   #gameOver {
     position: fixed; inset: 0;
@@ -223,7 +242,7 @@
 
 <div id="app">
   <div class="top-bar">
-    <button id="btnReset" aria-label="Reset Game" style="width:40px;height:40px;background:#1a1a2e;border:1px solid #555;border-radius:10px;color:#f66;font-size:22px;font-weight:bold;cursor:pointer;flex-shrink:0;display:flex;align-items:center;justify-content:center;">↺</button>
+    <button id="btnReset" aria-label="Reset Game">↺</button>
     <div class="stat">
       <div class="label">Score</div>
       <div class="value" id="score">0</div>
@@ -266,7 +285,7 @@
   <div class="modal">
     <h2>Reset Game?</h2>
     <p>Skor dan progres saat ini akan hilang. Yakin ingin memulai ulang dari awal?</p>
-    <div class="buttons" style="flex-direction:row;">
+    <div class="buttons row">
       <button class="btn-cancel" id="btnCancelReset">Batal</button>
       <button class="btn-confirm" id="btnConfirmReset">Reset</button>
     </div>
@@ -276,7 +295,7 @@
 <!-- Modal Start New / Continue -->
 <div class="modal-backdrop" id="startModal">
   <div class="modal">
-    <h2>Selamat Datang!</h2>
+    <h2>🎮 Selamat Datang!</h2>
     <p>Ada permainan yang tersimpan. Mau lanjut atau mulai baru?</p>
     <div class="saved-info" id="savedInfo"></div>
     <div class="buttons">
@@ -401,7 +420,7 @@ function spawnPiece() {
   next = randomPiece();
   if (collide(board, current)) {
     gameOver = true;
-    clearSave(); // game over → hapus save
+    clearSave();
     document.getElementById('finalScore').textContent = score;
     document.getElementById('gameOver').style.display = 'flex';
   }
@@ -476,11 +495,13 @@ function draw() {
     ctx.beginPath(); ctx.moveTo(0, y * BLOCK);
     ctx.lineTo(canvas.width, y * BLOCK); ctx.stroke();
   }
-  board.forEach((row, y) => {
-    row.forEach((cell, x) => {
-      if (cell) drawBlock(ctx, x, y, COLORS[cell], BLOCK);
+  if (board) {
+    board.forEach((row, y) => {
+      row.forEach((cell, x) => {
+        if (cell) drawBlock(ctx, x, y, COLORS[cell], BLOCK);
+      });
     });
-  });
+  }
   if (current && !gameOver) {
     let gy = current.y;
     while (!collide(board, {...current, y: gy + 1})) gy++;
@@ -544,7 +565,7 @@ function update(time = 0) {
 
 // ===== SAVE / LOAD =====
 function saveGame() {
-  if (gameOver || !board || !hasStarted) return;
+  if (gameOver || !board || !hasStarted || !current) return;
   try {
     const data = {
       board, current, next, score, lines, level,
@@ -616,7 +637,6 @@ btnDrop.addEventListener('click', () => { if (!paused && !gameOver && hasStarted
 
 btnPause.addEventListener('click', () => togglePause());
 
-// ===== Pause =====
 function togglePause() {
   if (gameOver || !hasStarted) return;
   paused = !paused;
@@ -646,7 +666,11 @@ const startModal = document.getElementById('startModal');
 
 function showStartModal(saved) {
   const info = document.getElementById('savedInfo');
-  info.innerHTML = `Skor: <b>${saved.score}</b> · Lines: <b>${saved.lines}</b> · Level: <b>${saved.level}</b>`;
+  info.innerHTML = `
+    <div class="row"><span>Skor</span><b>${saved.score}</b></div>
+    <div class="row"><span>Lines</span><b>${saved.lines}</b></div>
+    <div class="row"><span>Level</span><b>${saved.level}</b></div>
+  `;
   startModal.classList.add('show');
 }
 
@@ -767,19 +791,24 @@ function continueGame() {
 
 // ===== Boot =====
 function boot() {
-  const saved = loadGame();
   resize();
+  const saved = loadGame();
   if (saved && saved.score >= 0) {
-    // Tampilkan modal Continue / New
-    // Sementara render board kosong dulu
+    // Ada save → tampilkan modal Continue / New
     board = createBoard();
-    score = 0; lines = 0; level = 1; paused = true;
-    current = null; next = null;
+    current = null;
+    next = null;
+    score = saved.score;
+    lines = saved.lines;
+    level = saved.level;
+    paused = true;
+    gameOver = false;
     hasStarted = false;
     updateUI();
     draw();
     showStartModal(saved);
   } else {
+    // Tidak ada save → langsung mulai
     startNewGame();
   }
   requestAnimationFrame(update);
@@ -796,7 +825,6 @@ if (window.visualViewport) {
   window.visualViewport.addEventListener('resize', () => setTimeout(resize, 50));
 }
 
-// Simpan saat tab ditutup
 window.addEventListener('beforeunload', saveGame);
 document.addEventListener('visibilitychange', () => {
   if (document.hidden && hasStarted && !gameOver) saveGame();

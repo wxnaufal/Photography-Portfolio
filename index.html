@@ -1,319 +1,808 @@
 <!DOCTYPE html>
-<html lang="ms">
+<html lang="id">
 <head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
-    <title>Sop & Nota.</title>
-    <!-- Tailwind CSS v4 -->
-    <script src="https://cdn.jsdelivr.net/npm/@tailwindcss/browser@4"></script>
-    <style>
-        /* Sembunyikan scrollbar untuk paparan super clean pada semua elemen */
-        ::-webkit-scrollbar { display: none; }
-        * { -ms-overflow-style: none; scrollbar-width: none; }
-    </style>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="theme-color" content="#0f0f1a">
+<title>Tetris iOS</title>
+<style>
+  * {
+    margin: 0; padding: 0; box-sizing: border-box;
+    -webkit-tap-highlight-color: transparent;
+    -webkit-user-select: none; user-select: none;
+    -webkit-touch-callout: none;
+  }
+  html, body {
+    width: 100%; height: 100%;
+    overflow: hidden;
+    background: #0f0f1a;
+    font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+    color: #fff;
+    touch-action: none;
+  }
+  #app {
+    display: flex;
+    flex-direction: column;
+    height: 100%;
+    padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);
+  }
+  .top-bar {
+    display: flex;
+    justify-content: space-around;
+    align-items: center;
+    padding: 8px 12px;
+    gap: 8px;
+    flex-shrink: 0;
+  }
+  .stat { text-align: center; flex: 1; }
+  .stat .label {
+    font-size: 10px; color: #888;
+    text-transform: uppercase; letter-spacing: 1px;
+  }
+  .stat .value {
+    font-size: 20px; font-weight: 700;
+    color: #4af; line-height: 1.1;
+  }
+  .play-area {
+    flex: 1;
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    gap: 10px;
+    padding: 0 8px;
+    min-height: 0;
+    position: relative;
+  }
+  #board {
+    background: #1a1a2e;
+    border: 2px solid #444;
+    border-radius: 8px;
+    box-shadow: 0 0 20px rgba(100,100,255,0.3);
+    max-height: 100%;
+    touch-action: none;
+  }
+  .side {
+    display: flex; flex-direction: column;
+    gap: 8px; align-items: center;
+  }
+  .next-box {
+    background: #1a1a2e;
+    border: 1px solid #444;
+    border-radius: 8px; padding: 6px;
+  }
+  .next-box .label {
+    font-size: 9px; color: #888;
+    text-transform: uppercase; text-align: center;
+    letter-spacing: 1px; margin-bottom: 4px;
+  }
+  #nextCanvas { display: block; }
+  .btn-group {
+    display: flex; flex-direction: column; gap: 6px;
+  }
+  button.ctrl {
+    width: 48px; height: 48px;
+    background: #1a1a2e;
+    border: 1px solid #555;
+    border-radius: 10px;
+    color: #4af; font-size: 22px; font-weight: bold;
+    cursor: pointer;
+    display: flex; align-items: center; justify-content: center;
+    transition: background 0.1s, transform 0.1s;
+  }
+  button.ctrl:active {
+    background: #2a2a4e; transform: scale(0.92);
+  }
+  button.ctrl.rotate {
+    background: #1a2a3e; border-color: #4af; font-size: 24px;
+  }
+  button.ctrl.drop {
+    background: #3e1a1a; border-color: #f44;
+    color: #f66; font-size: 18px;
+  }
+  .bottom-bar {
+    display: flex; justify-content: center;
+    gap: 8px; padding: 8px 12px 12px; flex-shrink: 0;
+  }
+  .bottom-bar button {
+    padding: 10px 20px;
+    background: #1a1a2e;
+    border: 1px solid #555;
+    border-radius: 10px;
+    color: #fff; font-size: 14px; font-weight: 600;
+    cursor: pointer;
+  }
+  .bottom-bar button:active { background: #2a2a4e; }
+
+  /* Modal umum (konfirmasi reset + start screen) */
+  .modal-backdrop {
+    position: fixed; inset: 0;
+    background: rgba(0,0,0,0.8);
+    display: none;
+    justify-content: center; align-items: center;
+    z-index: 200; padding: 20px;
+  }
+  .modal-backdrop.show { display: flex; }
+  .modal {
+    background: #1a1a2e;
+    border: 1px solid #444;
+    border-radius: 14px;
+    padding: 24px 20px 16px;
+    max-width: 340px; width: 100%;
+    text-align: center;
+    box-shadow: 0 10px 40px rgba(0,0,0,0.6);
+    animation: pop 0.2s ease-out;
+  }
+  @keyframes pop {
+    from { transform: scale(0.9); opacity: 0; }
+    to { transform: scale(1); opacity: 1; }
+  }
+  .modal h2 {
+    font-size: 20px; margin-bottom: 8px; color: #fff;
+  }
+  .modal p {
+    font-size: 14px; color: #aaa;
+    margin-bottom: 20px; line-height: 1.5;
+  }
+  .modal .buttons {
+    display: flex; gap: 10px; flex-direction: column;
+  }
+  .modal .buttons button {
+    padding: 14px;
+    border-radius: 10px;
+    font-size: 15px; font-weight: 600;
+    cursor: pointer; border: none;
+  }
+  .modal .btn-cancel {
+    background: #2a2a4e; color: #ccc;
+  }
+  .modal .btn-cancel:active { background: #3a3a5e; }
+  .modal .btn-confirm {
+    background: #f44; color: #fff;
+  }
+  .modal .btn-confirm:active { background: #d33; }
+
+  /* Start screen (Start New / Continue) */
+  .modal .btn-continue {
+    background: #4af; color: #000;
+  }
+  .modal .btn-continue:active { background: #6bf; }
+  .modal .btn-new {
+    background: #2a2a4e; color: #fff;
+  }
+  .modal .btn-new:active { background: #3a3a5e; }
+  .modal .saved-info {
+    background: #252540;
+    border-radius: 8px;
+    padding: 10px;
+    margin-bottom: 16px;
+    font-size: 13px; color: #bbb;
+    line-height: 1.6;
+  }
+  .modal .saved-info b { color: #4af; }
+
+  #gameOver {
+    position: fixed; inset: 0;
+    background: rgba(0,0,0,0.85);
+    display: none;
+    flex-direction: column;
+    justify-content: center; align-items: center;
+    gap: 16px; z-index: 100; padding: 20px;
+  }
+  #gameOver h1 { color: #f44; font-size: 40px; }
+  #gameOver p { font-size: 20px; }
+  #gameOver button {
+    padding: 14px 40px; font-size: 18px;
+    background: #4af; color: #000;
+    border: none; border-radius: 10px;
+    font-weight: bold; cursor: pointer;
+  }
+  .pause-overlay {
+    position: absolute; inset: 0;
+    background: rgba(0,0,0,0.75);
+    display: none;
+    justify-content: center; align-items: center;
+    border-radius: 8px;
+    font-size: 32px; font-weight: bold;
+    color: #4af; z-index: 5;
+  }
+  @media (orientation: landscape) and (max-height: 500px) {
+    .top-bar { padding: 4px 8px; }
+    .stat .value { font-size: 16px; }
+    .stat .label { font-size: 8px; }
+    .side { flex-direction: row; gap: 6px; }
+    .btn-group { flex-direction: row; flex-wrap: wrap; max-width: 120px; }
+    button.ctrl { width: 42px; height: 42px; }
+    .bottom-bar { padding: 4px 8px 6px; }
+    .bottom-bar button { padding: 6px 14px; font-size: 12px; }
+  }
+</style>
 </head>
-<body class="bg-[#fafafa] text-[#1a1a1a] fixed inset-0 overflow-hidden font-sans antialiased selection:bg-gray-200">
+<body>
 
-    <div class="max-w-md mx-auto h-full flex flex-col justify-between p-4">
-        
-        <!-- Bahagian Kawalan Atas (Kekal Statik - Semua dikumpulkan di sini) -->
-        <div class="shrink-0 border-b border-gray-100 pb-3">
-            <!-- Header -->
-            <header class="mb-4 flex justify-between items-center pt-2">
-                <h1 class="text-xl font-bold tracking-tight">Sop & Nota.</h1>
-                <div class="flex items-center space-x-2">
-                    <button id="btn-trigger-add" class="text-sm bg-black text-white px-3 py-1.5 rounded-md font-medium shadow-2xs hover:bg-gray-800 transition-all">+ Nota</button>
-                    <span id="status-badge" class="text-xs bg-yellow-100 text-yellow-700 px-2 py-0.5 rounded-sm">...</span>
-                </div>
-            </header>
-
-            <!-- Kotak Ralat -->
-            <div id="debug-box" class="hidden mb-3 p-2 bg-red-50 border border-red-100 text-red-600 text-xs rounded-md font-mono"></div>
-
-            <!-- Search Bar -->
-            <div class="mb-3">
-                <input type="text" id="search-input" placeholder="Cari nota..." 
-                    class="w-full bg-white text-base outline-none border border-gray-100 rounded-lg px-3 py-2 shadow-3xs placeholder-gray-400 focus:border-gray-300 transition-colors">
-            </div>
-
-            <!-- Navigation Bar Folder (Kini dialihkan ke sini, di antara Cari Nota dan Senarai Utama) -->
-            <div id="folder-tags-container" class="flex gap-1.5 overflow-x-auto whitespace-nowrap py-1">
-                <!-- Folder tags dinamik -->
-            </div>
-        </div>
-
-        <!-- Bahagian Kandungan Utama (Kini lebih luas dan bersih, scroll di dalam sahaja) -->
-        <div id="notes-container" class="flex-1 overflow-y-auto space-y-1.5 pt-3 pb-8 pr-0.5">
-            <p class="text-xs text-gray-400 italic py-2">Memuatkan kandungan...</p>
-        </div>
-        
+<div id="app">
+  <div class="top-bar">
+    <button id="btnReset" aria-label="Reset Game" style="width:40px;height:40px;background:#1a1a2e;border:1px solid #555;border-radius:10px;color:#f66;font-size:22px;font-weight:bold;cursor:pointer;flex-shrink:0;display:flex;align-items:center;justify-content:center;">↺</button>
+    <div class="stat">
+      <div class="label">Score</div>
+      <div class="value" id="score">0</div>
     </div>
-
-    <!-- MODAL POPUP (Viewer + Editor 16px) -->
-    <div id="note-modal" class="hidden fixed inset-0 bg-black/15 backdrop-blur-xs flex items-center justify-center p-4 z-50 transition-opacity duration-200">
-        <div class="bg-white w-full max-w-sm h-[70vh] max-h-[550px] rounded-xl border border-gray-100 shadow-xl p-4 flex flex-col justify-between">
-            <input type="hidden" id="note-id">
-            
-            <!-- Header Popup -->
-            <div class="flex justify-between items-center border-b border-gray-50 pb-1.5 shrink-0">
-                <span id="modal-title" class="text-xs font-bold uppercase tracking-wider text-gray-400">Lihat Nota</span>
-                <button id="btn-close-modal" class="text-gray-400 hover:text-gray-600 text-lg font-semibold px-1">&times;</button>
-            </div>
-
-            <!-- Kandungan Input Popup -->
-            <div class="flex-1 flex flex-col space-y-2.5 py-3 overflow-y-auto">
-                <!-- Input Folder -->
-                <input type="text" id="note-folder" placeholder="Folder (cth: Kerja, Personal)" 
-                    class="w-full bg-transparent text-xs font-medium text-blue-600 outline-none placeholder-gray-300 py-0.5 shrink-0">
-
-                <!-- Input Tajuk -->
-                <input type="text" id="note-title" placeholder="Tajuk nota" 
-                    class="w-full bg-transparent text-base font-semibold outline-none placeholder-gray-300 py-0.5 shrink-0">
-                
-                <!-- Input Isi Kandungan -->
-                <textarea id="note-content" placeholder="Tulis kandungan di sini..." 
-                    class="w-full flex-1 bg-transparent text-base outline-none placeholder-gray-300 resize-none py-0.5"></textarea>
-            </div>
-            
-            <!-- Kaki Popup -->
-            <div class="flex justify-end space-x-1.5 pt-2 border-t border-gray-50 shrink-0">
-                <button id="btn-cancel" class="text-xs text-gray-400 hover:bg-gray-50 px-3 py-1.5 rounded-md transition-colors">Tutup</button>
-                <button id="btn-save" class="text-xs bg-black text-white hover:bg-gray-800 px-3 py-1.5 rounded-md font-medium transition-colors">Simpan</button>
-            </div>
-        </div>
+    <div class="stat">
+      <div class="label">Lines</div>
+      <div class="value" id="lines">0</div>
     </div>
+    <div class="stat">
+      <div class="label">Level</div>
+      <div class="value" id="level">1</div>
+    </div>
+  </div>
 
-    <script type="module">
-        import { createClient } from 'https://cdn.jsdelivr.net/npm/@tailwindcss/browser@4 ?? +esm'
+  <div class="play-area">
+    <canvas id="board"></canvas>
+    <div class="pause-overlay" id="pauseOverlay">PAUSED</div>
+    <div class="side">
+      <div class="next-box">
+        <div class="label">Next</div>
+        <canvas id="nextCanvas"></canvas>
+      </div>
+      <div class="btn-group">
+        <button class="ctrl rotate" id="btnRotate" aria-label="Putar">↻</button>
+        <button class="ctrl drop" id="btnDrop" aria-label="Drop">⤓</button>
+      </div>
+    </div>
+  </div>
 
-        const SUPABASE_URL = 'https://fpdyjoremkkgbsaqpntq.supabase.co';
-        const SUPABASE_ANON_KEY = 'sb_publishable_BnbUG6fEiKM7KcgpWTtaHw_KV6KppSJ';
-        
-        const supabase = createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
+  <div class="bottom-bar">
+    <button id="btnLeft">◀</button>
+    <button id="btnDown">▼</button>
+    <button id="btnRight">▶</button>
+    <button id="btnPause">⏸</button>
+  </div>
+</div>
 
-        const noteIdInput = document.getElementById('note-id');
-        const noteFolderInput = document.getElementById('note-folder');
-        const noteTitleInput = document.getElementById('note-title');
-        const noteContentInput = document.getElementById('note-content');
-        const btnSave = document.getElementById('btn-save');
-        const btnCancel = document.getElementById('btn-cancel');
-        const notesContainer = document.getElementById('notes-container');
-        const folderTagsContainer = document.getElementById('folder-tags-container');
-        const debugBox = document.getElementById('debug-box');
-        const statusBadge = document.getElementById('status-badge');
-        const searchInput = document.getElementById('search-input');
-        
-        const noteModal = document.getElementById('note-modal');
-        const modalTitleText = document.getElementById('modal-title');
-        const btnTriggerAdd = document.getElementById('btn-trigger-add');
-        const btnCloseModal = document.getElementById('btn-close-modal');
+<!-- Modal konfirmasi reset -->
+<div class="modal-backdrop" id="resetModal">
+  <div class="modal">
+    <h2>Reset Game?</h2>
+    <p>Skor dan progres saat ini akan hilang. Yakin ingin memulai ulang dari awal?</p>
+    <div class="buttons" style="flex-direction:row;">
+      <button class="btn-cancel" id="btnCancelReset">Batal</button>
+      <button class="btn-confirm" id="btnConfirmReset">Reset</button>
+    </div>
+  </div>
+</div>
 
-        let localNotes = [];
-        let currentSelectedFolder = 'Semua';
+<!-- Modal Start New / Continue -->
+<div class="modal-backdrop" id="startModal">
+  <div class="modal">
+    <h2>Selamat Datang!</h2>
+    <p>Ada permainan yang tersimpan. Mau lanjut atau mulai baru?</p>
+    <div class="saved-info" id="savedInfo"></div>
+    <div class="buttons">
+      <button class="btn-continue" id="btnContinue">▶ Lanjutkan</button>
+      <button class="btn-new" id="btnNewGame">🔄 Mulai Baru</button>
+    </div>
+  </div>
+</div>
 
-        statusBadge.innerText = "Online";
-        statusBadge.className = "text-xs bg-green-50 text-green-600 px-2 py-0.5 rounded-sm font-medium";
+<div id="gameOver">
+  <h1>GAME OVER</h1>
+  <p>Skor: <span id="finalScore">0</span></p>
+  <button id="btnRestart">Main Lagi</button>
+</div>
 
-        function showDebug(msg) {
-            debugBox.classList.remove('hidden');
-            debugBox.innerText = "Ralat: " + msg;
+<script>
+const COLS = 10, ROWS = 20;
+let BLOCK = 30;
+const SAVE_KEY = 'tetris_save_v1';
+
+const canvas = document.getElementById('board');
+const ctx = canvas.getContext('2d');
+const nextCanvas = document.getElementById('nextCanvas');
+const nctx = nextCanvas.getContext('2d');
+
+const SHAPES = {
+  I: [[1,1,1,1]],
+  O: [[1,1],[1,1]],
+  T: [[0,1,0],[1,1,1]],
+  S: [[0,1,1],[1,1,0]],
+  Z: [[1,1,0],[0,1,1]],
+  J: [[1,0,0],[1,1,1]],
+  L: [[0,0,1],[1,1,1]]
+};
+const COLORS = {
+  I: '#00f0f0', O: '#f0f000', T: '#a000f0',
+  S: '#00f000', Z: '#f00000', J: '#0000f0', L: '#f0a000'
+};
+
+let board, current, next, score, lines, level, dropInterval, dropCounter, paused, gameOver;
+let hasStarted = false;
+
+function resize() {
+  const playArea = document.querySelector('.play-area');
+  const rect = playArea.getBoundingClientRect();
+  const sideWidth = 90;
+  const availW = rect.width - sideWidth - 30;
+  const availH = rect.height - 20;
+  BLOCK = Math.floor(Math.min(availW / COLS, availH / ROWS));
+  BLOCK = Math.max(BLOCK, 14);
+  canvas.width = COLS * BLOCK;
+  canvas.height = ROWS * BLOCK;
+  const nextSize = Math.min(70, Math.max(50, BLOCK * 2.2));
+  nextCanvas.width = nextSize;
+  nextCanvas.height = nextSize;
+  if (board) draw();
+  if (next) drawNext();
+}
+
+function createBoard() {
+  return Array.from({length: ROWS}, () => Array(COLS).fill(null));
+}
+
+function randomPiece() {
+  const keys = Object.keys(SHAPES);
+  const type = keys[Math.floor(Math.random() * keys.length)];
+  const shape = SHAPES[type].map(r => [...r]);
+  return { type, shape, x: Math.floor((COLS - shape[0].length) / 2), y: 0 };
+}
+
+function rotate(shape) {
+  const rows = shape.length, cols = shape[0].length;
+  const rotated = Array.from({length: cols}, () => Array(rows).fill(0));
+  for (let y = 0; y < rows; y++)
+    for (let x = 0; x < cols; x++)
+      rotated[x][rows - 1 - y] = shape[y][x];
+  return rotated;
+}
+
+function collide(board, piece) {
+  for (let y = 0; y < piece.shape.length; y++) {
+    for (let x = 0; x < piece.shape[y].length; x++) {
+      if (!piece.shape[y][x]) continue;
+      const ny = piece.y + y, nx = piece.x + x;
+      if (nx < 0 || nx >= COLS || ny >= ROWS) return true;
+      if (ny >= 0 && board[ny][nx]) return true;
+    }
+  }
+  return false;
+}
+
+function merge(board, piece) {
+  piece.shape.forEach((row, y) => {
+    row.forEach((val, x) => {
+      if (val) board[piece.y + y][piece.x + x] = piece.type;
+    });
+  });
+}
+
+function clearLines() {
+  let cleared = 0;
+  for (let y = ROWS - 1; y >= 0; y--) {
+    if (board[y].every(cell => cell)) {
+      board.splice(y, 1);
+      board.unshift(Array(COLS).fill(null));
+      cleared++;
+      y++;
+    }
+  }
+  if (cleared > 0) {
+    const points = [0, 100, 300, 500, 800];
+    score += points[cleared] * level;
+    lines += cleared;
+    level = Math.floor(lines / 10) + 1;
+    dropInterval = Math.max(100, 1000 - (level - 1) * 80);
+    updateUI();
+  }
+}
+
+function spawnPiece() {
+  current = next;
+  next = randomPiece();
+  if (collide(board, current)) {
+    gameOver = true;
+    clearSave(); // game over → hapus save
+    document.getElementById('finalScore').textContent = score;
+    document.getElementById('gameOver').style.display = 'flex';
+  }
+  drawNext();
+}
+
+function drop() {
+  current.y++;
+  if (collide(board, current)) {
+    current.y--;
+    merge(board, current);
+    clearLines();
+    spawnPiece();
+  }
+  dropCounter = 0;
+  saveGame();
+}
+
+function hardDrop() {
+  while (!collide(board, current)) current.y++;
+  current.y--;
+  merge(board, current);
+  clearLines();
+  spawnPiece();
+  dropCounter = 0;
+  saveGame();
+}
+
+function move(dir) {
+  current.x += dir;
+  if (collide(board, current)) current.x -= dir;
+  saveGame();
+}
+
+function rotatePiece() {
+  const rotated = rotate(current.shape);
+  const prevX = current.x;
+  current.shape = rotated;
+  if (collide(board, current)) {
+    current.x += 1;
+    if (collide(board, current)) {
+      current.x -= 2;
+      if (collide(board, current)) {
+        current.x = prevX;
+        current.shape = rotate(rotate(rotate(rotated)));
+      }
+    }
+  }
+  saveGame();
+}
+
+function drawBlock(c, x, y, color, size) {
+  c.fillStyle = color;
+  c.fillRect(x * size, y * size, size, size);
+  c.strokeStyle = 'rgba(0,0,0,0.3)';
+  c.lineWidth = 2;
+  c.strokeRect(x * size, y * size, size, size);
+  c.fillStyle = 'rgba(255,255,255,0.2)';
+  c.fillRect(x * size + 2, y * size + 2, size - 4, Math.max(3, size * 0.13));
+}
+
+function draw() {
+  ctx.fillStyle = '#1a1a2e';
+  ctx.fillRect(0, 0, canvas.width, canvas.height);
+  ctx.strokeStyle = 'rgba(255,255,255,0.05)';
+  ctx.lineWidth = 1;
+  for (let x = 0; x <= COLS; x++) {
+    ctx.beginPath(); ctx.moveTo(x * BLOCK, 0);
+    ctx.lineTo(x * BLOCK, canvas.height); ctx.stroke();
+  }
+  for (let y = 0; y <= ROWS; y++) {
+    ctx.beginPath(); ctx.moveTo(0, y * BLOCK);
+    ctx.lineTo(canvas.width, y * BLOCK); ctx.stroke();
+  }
+  board.forEach((row, y) => {
+    row.forEach((cell, x) => {
+      if (cell) drawBlock(ctx, x, y, COLORS[cell], BLOCK);
+    });
+  });
+  if (current && !gameOver) {
+    let gy = current.y;
+    while (!collide(board, {...current, y: gy + 1})) gy++;
+    current.shape.forEach((row, y) => {
+      row.forEach((val, x) => {
+        if (val) {
+          ctx.fillStyle = 'rgba(255,255,255,0.12)';
+          ctx.fillRect((current.x + x) * BLOCK, (gy + y) * BLOCK, BLOCK, BLOCK);
         }
+      });
+    });
+    current.shape.forEach((row, y) => {
+      row.forEach((val, x) => {
+        if (val) drawBlock(ctx, current.x + x, current.y + y, COLORS[current.type], BLOCK);
+      });
+    });
+  }
+}
 
-        function openModal(isEdit = false) {
-            noteModal.classList.remove('hidden');
-            modalTitleText.innerText = isEdit ? "Lihat / Edit Nota" : "Nota Baharu";
-        }
+function drawNext() {
+  nctx.clearRect(0, 0, nextCanvas.width, nextCanvas.height);
+  if (!next) return;
+  const size = Math.floor(Math.min(nextCanvas.width / 5, nextCanvas.height / 4));
+  const shape = next.shape;
+  const offsetX = (nextCanvas.width - shape[0].length * size) / 2;
+  const offsetY = (nextCanvas.height - shape.length * size) / 2;
+  shape.forEach((row, y) => {
+    row.forEach((val, x) => {
+      if (val) {
+        nctx.fillStyle = COLORS[next.type];
+        nctx.fillRect(offsetX + x * size, offsetY + y * size, size, size);
+        nctx.strokeStyle = 'rgba(0,0,0,0.3)';
+        nctx.lineWidth = 2;
+        nctx.strokeRect(offsetX + x * size, offsetY + y * size, size, size);
+      }
+    });
+  });
+}
 
-        function closeModal() {
-            noteModal.classList.add('hidden');
-            clearForm();
-        }
+function updateUI() {
+  document.getElementById('score').textContent = score;
+  document.getElementById('lines').textContent = lines;
+  document.getElementById('level').textContent = level;
+}
 
-        function renderFolderTags() {
-            const folders = ['Semua', ...new Set(localNotes.map(n => n.folder || 'Umum'))];
-            
-            folderTagsContainer.innerHTML = folders.map(folder => {
-                const isActive = folder === currentSelectedFolder;
-                return `<button data-folder="${folder}" class="folder-btn text-xs px-3.5 py-1 rounded-full font-medium transition-colors shrink-0 ${isActive ? 'bg-black text-white' : 'bg-white text-gray-500 border border-gray-100 hover:bg-gray-50'}">${folder}</button>`;
-            }).join('');
+let lastTime = 0;
+function update(time = 0) {
+  if (gameOver || !hasStarted) {
+    requestAnimationFrame(update);
+    return;
+  }
+  const delta = time - lastTime;
+  lastTime = time;
+  if (!paused) {
+    dropCounter += delta;
+    if (dropCounter > dropInterval) drop();
+  }
+  draw();
+  requestAnimationFrame(update);
+}
 
-            document.querySelectorAll('.folder-btn').forEach(btn => {
-                btn.onclick = () => {
-                    currentSelectedFolder = btn.dataset.folder;
-                    renderFolderTags();
-                    filterAndDisplayNotes();
-                };
-            });
-        }
+// ===== SAVE / LOAD =====
+function saveGame() {
+  if (gameOver || !board || !hasStarted) return;
+  try {
+    const data = {
+      board, current, next, score, lines, level,
+      dropInterval, timestamp: Date.now()
+    };
+    localStorage.setItem(SAVE_KEY, JSON.stringify(data));
+  } catch (e) { /* ignore */ }
+}
 
-        function filterAndDisplayNotes() {
-            const searchQuery = searchInput.value.toLowerCase().trim();
-            const uniqueFolders = [...new Set(localNotes.map(n => n.folder || 'Umum'))];
+function loadGame() {
+  try {
+    const raw = localStorage.getItem(SAVE_KEY);
+    if (!raw) return null;
+    const data = JSON.parse(raw);
+    if (!data.board || !data.current || !data.next) return null;
+    return data;
+  } catch (e) { return null; }
+}
 
-            // JIKA MENU UTAMA 'SEMUA' & TIADA CARIAN, TUNJUK FOLDER SAHAJA
-            if (currentSelectedFolder === 'Semua' && searchQuery === '') {
-                if (uniqueFolders.length === 0) {
-                    notesContainer.innerHTML = '<p class="text-xs text-gray-400 italic p-3 text-center bg-white rounded-lg border border-gray-50 shadow-3xs">Tiada folder dikesan. Sila buat nota baharu.</p>';
-                    return;
-                }
-                
-                notesContainer.innerHTML = `
-                    <p class="text-xs font-bold uppercase tracking-wider text-gray-400 mb-2 px-1 sticky top-0 bg-[#fafafa] py-1">Folder</p>
-                    <div class="space-y-1.5 pb-4">
-                        ${uniqueFolders.map(folder => {
-                            const count = localNotes.filter(n => (n.folder || 'Umum') === folder).length;
-                            return `
-                                <div data-folder="${folder}" class="folder-row bg-white px-3.5 py-3 rounded-xl border border-gray-100 shadow-3xs flex justify-between items-center transition-all hover:border-gray-200 cursor-pointer select-none">
-                                    <div class="flex items-center space-x-2.5 pointer-events-none">
-                                        <span class="text-lg">📁</span>
-                                        <span class="font-medium text-base text-gray-800">${folder}</span>
-                                    </div>
-                                    <span class="text-xs text-gray-400 bg-gray-50 px-2 py-0.5 rounded-md font-medium">${count} nota</span>
-                                </div>
-                            `;
-                        }).join('')}
-                    </div>
-                `;
+function clearSave() {
+  try { localStorage.removeItem(SAVE_KEY); } catch (e) {}
+}
 
-                document.querySelectorAll('.folder-row').forEach(row => {
-                    row.onclick = () => {
-                        currentSelectedFolder = row.dataset.folder;
-                        renderFolderTags();
-                        filterAndDisplayNotes();
-                    };
-                });
-                return;
-            }
+// ===== Kontrol tombol =====
+function bindHold(btn, action, initialDelay = 180, repeatDelay = 80) {
+  let timeoutId, intervalId;
+  const start = (e) => {
+    e.preventDefault();
+    if (paused || gameOver || !hasStarted) return;
+    action();
+    draw();
+    timeoutId = setTimeout(() => {
+      intervalId = setInterval(() => {
+        if (paused || gameOver || !hasStarted) return;
+        action();
+        draw();
+      }, repeatDelay);
+    }, initialDelay);
+  };
+  const stop = (e) => {
+    if (e) e.preventDefault();
+    clearTimeout(timeoutId);
+    clearInterval(intervalId);
+  };
+  btn.addEventListener('touchstart', start, { passive: false });
+  btn.addEventListener('touchend', stop);
+  btn.addEventListener('touchcancel', stop);
+  btn.addEventListener('mousedown', start);
+  btn.addEventListener('mouseup', stop);
+  btn.addEventListener('mouseleave', stop);
+}
 
-            // JIKA MENCARI ATAU MASUK FOLDER KHAS, TUNJUK NOTA
-            const filtered = localNotes.filter(note => {
-                const noteFolder = note.folder || 'Umum';
-                const matchesFolder = currentSelectedFolder === 'Semua' || noteFolder === currentSelectedFolder;
-                const matchesSearch = note.title.toLowerCase().includes(searchQuery) || (note.content || '').toLowerCase().includes(searchQuery);
-                return matchesFolder && matchesSearch;
-            });
+const btnLeft = document.getElementById('btnLeft');
+const btnRight = document.getElementById('btnRight');
+const btnDown = document.getElementById('btnDown');
+const btnRotate = document.getElementById('btnRotate');
+const btnDrop = document.getElementById('btnDrop');
+const btnPause = document.getElementById('btnPause');
 
-            if (filtered.length === 0) {
-                notesContainer.innerHTML = '<p class="text-xs text-gray-400 italic p-3 text-center bg-white rounded-lg border border-gray-50 shadow-3xs">Tiada nota.</p>';
-                return;
-            }
+bindHold(btnLeft, () => move(-1));
+bindHold(btnRight, () => move(1));
+bindHold(btnDown, drop, 100, 50);
 
-            notesContainer.innerHTML = `
-                <div class="space-y-1.5 pb-4">
-                    ${filtered.map(note => `
-                        <div data-id="${note.id}" data-folder="${note.folder || 'Umum'}" data-title="${note.title}" data-content="${note.content || ''}" 
-                            class="note-row bg-white px-3 py-2 rounded-md border border-gray-50 shadow-3xs flex justify-between items-center transition-all hover:border-gray-200 cursor-pointer select-none">
-                            <div class="flex items-center space-x-2 overflow-hidden mr-2 pointer-events-none">
-                                <span class="text-[10px] font-bold text-blue-500 bg-blue-50/70 px-1.5 py-0.5 rounded-xs uppercase shrink-0">${note.folder || 'Umum'}</span>
-                                <h3 class="font-medium text-base text-gray-800 truncate">${note.title}</h3>
-                            </div>
-                            <div class="flex space-x-2 shrink-0 font-medium">
-                                <button data-id="${note.id}" class="btn-delete text-gray-300 hover:text-red-500 text-xs px-1 py-0.5">Padam</button>
-                            </div>
-                        </div>
-                    `).join('')}
-                </div>
-            `;
+btnRotate.addEventListener('touchstart', e => { e.preventDefault(); if (!paused && !gameOver && hasStarted) { rotatePiece(); draw(); } }, { passive: false });
+btnRotate.addEventListener('click', () => { if (!paused && !gameOver && hasStarted) { rotatePiece(); draw(); } });
 
-            document.querySelectorAll('.note-row').forEach(row => {
-                row.onclick = (e) => {
-                    if (e.target.classList.contains('btn-delete')) return;
+btnDrop.addEventListener('touchstart', e => { e.preventDefault(); if (!paused && !gameOver && hasStarted) { hardDrop(); draw(); } }, { passive: false });
+btnDrop.addEventListener('click', () => { if (!paused && !gameOver && hasStarted) { hardDrop(); draw(); } });
 
-                    noteIdInput.value = row.dataset.id;
-                    noteFolderInput.value = row.dataset.folder;
-                    noteTitleInput.value = row.dataset.title;
-                    noteContentInput.value = row.dataset.content;
-                    btnSave.innerText = 'Kemaskini';
-                    openModal(true);
-                };
-            });
-            
-            document.querySelectorAll('.btn-delete').forEach(btn => {
-                btn.onclick = (e) => {
-                    e.stopPropagation();
-                    deleteNote(btn.dataset.id);
-                };
-            });
-        }
+btnPause.addEventListener('click', () => togglePause());
 
-        async function fetchNotes() {
-            try {
-                const { data, error } = await supabase.from('notes').select('*').order('created_at', { ascending: false });
-                if (error) throw error;
-                localNotes = data || [];
-                renderFolderTags();
-                filterAndDisplayNotes();
-            } catch (err) {
-                showDebug(err.message);
-            }
-        }
+// ===== Pause =====
+function togglePause() {
+  if (gameOver || !hasStarted) return;
+  paused = !paused;
+  document.getElementById('pauseOverlay').style.display = paused ? 'flex' : 'none';
+  btnPause.textContent = paused ? '▶' : '⏸';
+  if (paused) saveGame();
+}
 
-        async function saveNote() {
-            const id = noteIdInput.value;
-            let folder = noteFolderInput.value.trim();
-            const title = noteTitleInput.value.trim();
-            const content = noteContentInput.value.trim();
+// ===== Reset dengan konfirmasi =====
+const resetModal = document.getElementById('resetModal');
+document.getElementById('btnReset').addEventListener('click', () => {
+  if (!hasStarted || gameOver) return;
+  resetModal.classList.add('show');
+});
+document.getElementById('btnCancelReset').addEventListener('click', () => resetModal.classList.remove('show'));
+document.getElementById('btnConfirmReset').addEventListener('click', () => {
+  resetModal.classList.remove('show');
+  clearSave();
+  startNewGame();
+});
+resetModal.addEventListener('click', (e) => {
+  if (e.target === resetModal) resetModal.classList.remove('show');
+});
 
-            if (!title) {
-                alert('Sila letakkan tajuk nota.');
-                return;
-            }
-            if (!folder) folder = 'Umum';
+// ===== Start Modal (New / Continue) =====
+const startModal = document.getElementById('startModal');
 
-            try {
-                btnSave.disabled = true;
-                btnSave.innerText = '...';
-                debugBox.classList.add('hidden'); 
+function showStartModal(saved) {
+  const info = document.getElementById('savedInfo');
+  info.innerHTML = `Skor: <b>${saved.score}</b> · Lines: <b>${saved.lines}</b> · Level: <b>${saved.level}</b>`;
+  startModal.classList.add('show');
+}
 
-                if (id) {
-                    const { error } = await supabase.from('notes').update({ title, content, folder }).eq('id', id);
-                    if (error) throw error;
-                } else {
-                    const { error } = await supabase.from('notes').insert([{ title, content, folder }]);
-                    if (error) throw error;
-                }
+document.getElementById('btnContinue').addEventListener('click', () => {
+  startModal.classList.remove('show');
+  continueGame();
+});
 
-                closeModal();
-                await fetchNotes();
-            } catch (err) {
-                showDebug(err.message);
-            } finally {
-                btnSave.disabled = false;
-                btnSave.innerText = 'Simpan';
-            }
-        }
+document.getElementById('btnNewGame').addEventListener('click', () => {
+  startModal.classList.remove('show');
+  clearSave();
+  startNewGame();
+});
 
-        async function deleteNote(id) {
-            if (confirm('Padam nota?')) {
-                try {
-                    const { error } = await supabase.from('notes').delete().eq('id', id);
-                    if (error) throw error;
-                    await fetchNotes();
-                } catch (err) {
-                    showDebug(err.message);
-                }
-            }
-        }
+// ===== Swipe gesture =====
+let touchStart = null, touchMoved = false, lastSwipeX = 0, lastSwipeY = 0, swipeThreshold = 0;
 
-        function clearForm() {
-            noteIdInput.value = '';
-            noteFolderInput.value = '';
-            noteTitleInput.value = '';
-            noteContentInput.value = '';
-            btnSave.innerText = 'Simpan';
-        }
+canvas.addEventListener('touchstart', (e) => {
+  e.preventDefault();
+  if (paused || gameOver || !hasStarted) return;
+  const t = e.touches[0];
+  touchStart = { x: t.clientX, y: t.clientY, time: Date.now() };
+  touchMoved = false;
+  lastSwipeX = t.clientX; lastSwipeY = t.clientY;
+  swipeThreshold = Math.max(20, BLOCK * 0.8);
+}, { passive: false });
 
-        btnTriggerAdd.onclick = () => {
-            clearForm();
-            openModal(false);
-        };
-        btnCloseModal.onclick = closeModal;
-        btnCancel.onclick = closeModal;
-        btnSave.onclick = saveNote;
-        searchInput.oninput = filterAndDisplayNotes;
+canvas.addEventListener('touchmove', (e) => {
+  e.preventDefault();
+  if (!touchStart || paused || gameOver || !hasStarted) return;
+  const t = e.touches[0];
+  const dx = t.clientX - lastSwipeX;
+  const dy = t.clientY - lastSwipeY;
+  if (Math.abs(dx) > swipeThreshold && Math.abs(dx) > Math.abs(dy)) {
+    move(dx > 0 ? 1 : -1);
+    lastSwipeX = t.clientX;
+    touchMoved = true;
+    draw();
+  } else if (dy > swipeThreshold) {
+    drop();
+    lastSwipeY = t.clientY;
+    touchMoved = true;
+    draw();
+  }
+}, { passive: false });
 
-        fetchNotes();
-    </script>
+canvas.addEventListener('touchend', (e) => {
+  e.preventDefault();
+  if (!touchStart || paused || gameOver || !hasStarted) { touchStart = null; return; }
+  const t = e.changedTouches[0];
+  const dx = t.clientX - touchStart.x;
+  const dy = t.clientY - touchStart.y;
+  const dt = Date.now() - touchStart.time;
+  const dist = Math.hypot(dx, dy);
+  if (!touchMoved && dist < 10 && dt < 250) {
+    rotatePiece(); draw();
+  } else if (dy < -50 && Math.abs(dy) > Math.abs(dx) && dt < 300) {
+    hardDrop(); draw();
+  }
+  touchStart = null;
+}, { passive: false });
+
+canvas.addEventListener('touchcancel', () => { touchStart = null; });
+
+document.addEventListener('keydown', e => {
+  if (e.key === 'p' || e.key === 'P') { togglePause(); return; }
+  if (paused || gameOver || !hasStarted) return;
+  switch(e.key) {
+    case 'ArrowLeft': move(-1); break;
+    case 'ArrowRight': move(1); break;
+    case 'ArrowDown': drop(); break;
+    case 'ArrowUp': case 'x': case 'X': rotatePiece(); break;
+    case ' ': e.preventDefault(); hardDrop(); break;
+  }
+  draw();
+});
+
+// ===== Game lifecycle =====
+function startNewGame() {
+  board = createBoard();
+  score = 0; lines = 0; level = 1;
+  dropInterval = 1000; dropCounter = 0;
+  paused = false; gameOver = false;
+  hasStarted = true;
+  next = randomPiece();
+  spawnPiece();
+  updateUI();
+  document.getElementById('pauseOverlay').style.display = 'none';
+  document.getElementById('gameOver').style.display = 'none';
+  btnPause.textContent = '⏸';
+  lastTime = 0;
+  resize();
+  saveGame();
+}
+
+function continueGame() {
+  const saved = loadGame();
+  if (!saved) { startNewGame(); return; }
+  board = saved.board;
+  current = saved.current;
+  next = saved.next;
+  score = saved.score;
+  lines = saved.lines;
+  level = saved.level;
+  dropInterval = saved.dropInterval || 1000;
+  dropCounter = 0;
+  paused = false; gameOver = false;
+  hasStarted = true;
+  updateUI();
+  document.getElementById('pauseOverlay').style.display = 'none';
+  document.getElementById('gameOver').style.display = 'none';
+  btnPause.textContent = '⏸';
+  lastTime = 0;
+  resize();
+  drawNext();
+  draw();
+}
+
+// ===== Boot =====
+function boot() {
+  const saved = loadGame();
+  resize();
+  if (saved && saved.score >= 0) {
+    // Tampilkan modal Continue / New
+    // Sementara render board kosong dulu
+    board = createBoard();
+    score = 0; lines = 0; level = 1; paused = true;
+    current = null; next = null;
+    hasStarted = false;
+    updateUI();
+    draw();
+    showStartModal(saved);
+  } else {
+    startNewGame();
+  }
+  requestAnimationFrame(update);
+}
+
+document.getElementById('btnRestart').addEventListener('click', () => {
+  clearSave();
+  startNewGame();
+});
+
+window.addEventListener('resize', () => setTimeout(resize, 50));
+window.addEventListener('orientationchange', () => setTimeout(resize, 200));
+if (window.visualViewport) {
+  window.visualViewport.addEventListener('resize', () => setTimeout(resize, 50));
+}
+
+// Simpan saat tab ditutup
+window.addEventListener('beforeunload', saveGame);
+document.addEventListener('visibilitychange', () => {
+  if (document.hidden && hasStarted && !gameOver) saveGame();
+});
+
+boot();
+</script>
 </body>
 </html>
-
